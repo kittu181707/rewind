@@ -6,7 +6,7 @@
 
 An AI agent that helps developers roll back a feature flag without breaking their users. It rehearses the rollback in an isolated environment, finds why it fails, proves a fix, and applies it only after you approve.
 
-**[Watch the Demo Video](https://youtu.be/7aUtMzTrbQQ)** · **[Try the Browser Replay](https://kittu181707.github.io/rewind/)** · [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
+**[Watch the Demo Video](https://youtu.be/7aUtMzTrbQQ)** ? **[Try the Browser Replay](https://kittu181707.github.io/rewind/)** ? [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
 
 </div>
 
@@ -39,6 +39,8 @@ Rewind is an AI agent that rehearses the rollback before it matters. You ask in 
 ## Demo
 
 **[Watch the demo video](https://youtu.be/7aUtMzTrbQQ)** or **[try the browser replay](https://kittu181707.github.io/rewind/)**.
+
+**Try it with no keys:** open the [browser replay](https://kittu181707.github.io/rewind/), or with Python 3.12 run `python -m pip install -e .` then `rewind ui --replay`, or use Codespaces: [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
 
 My demo shop has an old and a new checkout behind one flag. Three runs:
 
@@ -111,11 +113,28 @@ The AI can read allowlisted source files, Flagsmith settings, and test results, 
 
 I used the Flagsmith CLI instead of the MCP server because every write is an allowlisted argument list run without a shell.
 
-## Set Up and Try It
+## Run it live
 
-**Try it with no keys:** open the [browser replay](https://kittu181707.github.io/rewind/), or with Python 3.12 run `python -m pip install -e .` then `rewind ui --replay`, or use Codespaces: [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
+1. Clone the repository, install Rewind, and copy the environment template.
 
-**Run it live:** Install Flagsmith CLI v2, prepare two dedicated Flagsmith environments (`rehearsal` and `demo-target`) with disposable data, and set your credentials in `.env` (see [`.env.example`](.env.example)):
+   ```bash
+   git clone https://github.com/kittu181707/rewind
+   cd rewind
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   pip install -e '.[dev]'
+   cp .env.example .env
+   ```
+
+2. Install the [Flagsmith CLI v2](https://docs.flagsmith.com/integrating-with-flagsmith/CLI#installation). Run `flagsmith login` or set `FLAGSMITH_API_KEY` in your shell.
+3. Open a project in the Flagsmith dashboard. The free plan works. These are the same objects the demo uses.
+   - In **Environments**, create `rehearsal` and `demo-target`.
+   - In **Features**, use **Create Feature** to add two Boolean flags, `checkout_v2` and `cart_compat_reader`.
+   - In **Segments**, create `vip_users` and add one trait rule: `is_vip` equals `true`.
+
+   Set `FLAGSMITH_PROJECT` in your shell to your project's name or ID so the CLI selects it.
+
+4. In **Environment Settings**, copy each environment's client-side SDK key into `.env`. Use `FLAGSMITH_ENV_KEY_REHEARSAL` for `rehearsal` and `FLAGSMITH_ENV_KEY_TARGET` for `demo-target`. Add `GROQ_API_KEY` to the same file.
 
 | Variable | Purpose |
 | --- | --- |
@@ -139,9 +158,9 @@ I tested Rewind on one demo shop with three test users, a rehearsal environment 
 
 | Scenario | Automated runs (scripted approvals) | Run time | Outcome |
 | --- | --- | --- | --- |
-| Saved data the old version can't read | 3 | 78.2–86.1 s | Verified fix on the first attempt every time |
-| Targeting override survives rollback | 3 | 98.1–124.9 s | Verified fix on the first attempt every time |
-| No safe fix exists | 3 | 85.2–107.4 s | Refused after three rejected proposals; staging untouched |
+| Saved data the old version can't read | 3 | 78.2?86.1 s | Verified fix on the first attempt every time |
+| Targeting override survives rollback | 3 | 98.1?124.9 s | Verified fix on the first attempt every time |
+| No safe fix exists | 3 | 85.2?107.4 s | Refused after three rejected proposals; staging untouched |
 
 Offline test suite: **146 passed**. Full tables, checksums and the exact diagnoses are in [docs/validation.md](docs/validation.md).
 
@@ -150,6 +169,6 @@ Offline test suite: **146 passed**. Full tables, checksums and the exact diagnos
 - [Connect your own app](docs/connect-your-app.md)
 - [How Rewind uses Flagsmith](docs/how-rewind-uses-flagsmith.md)
 - [Validation and checksums](docs/validation.md)
-- Sample reports: [Case A](https://kittu181707.github.io/rewind/report-case-a.html) · [Case B](https://kittu181707.github.io/rewind/report-case-b.html) · [No fix](https://kittu181707.github.io/rewind/report-refusal.html)
+- Sample reports: [Case A](https://kittu181707.github.io/rewind/report-case-a.html) ? [Case B](https://kittu181707.github.io/rewind/report-case-b.html) ? [No fix](https://kittu181707.github.io/rewind/report-refusal.html)
 
 Built with Python 3.12, FastAPI, the Flagsmith CLI and Python SDK, and Groq `openai/gpt-oss-120b`. [MIT License](LICENSE)

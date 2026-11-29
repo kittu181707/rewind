@@ -12,6 +12,29 @@ Rewind tests a rollback against your own Flagsmith project, your own staging app
 
 I have validated this setup on the demo shop in this repository only.
 
+To run the included demo with your own Flagsmith project, use this setup:
+
+1. Clone the repository, install Rewind, and copy the environment template.
+
+   ```bash
+   git clone https://github.com/kittu181707/rewind
+   cd rewind
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   pip install -e '.[dev]'
+   cp .env.example .env
+   ```
+
+2. Install the [Flagsmith CLI v2](https://docs.flagsmith.com/integrating-with-flagsmith/CLI#installation). Run `flagsmith login` or set `FLAGSMITH_API_KEY` in your shell.
+3. Open a project in the Flagsmith dashboard. The free plan works. These are the same objects the demo uses.
+   - In **Environments**, create `rehearsal` and `demo-target`.
+   - In **Features**, use **Create Feature** to add two Boolean flags, `checkout_v2` and `cart_compat_reader`.
+   - In **Segments**, create `vip_users` and add one trait rule: `is_vip` equals `true`.
+
+   Set `FLAGSMITH_PROJECT` in your shell to your project's name or ID so the CLI selects it.
+
+4. In **Environment Settings**, copy each environment's client-side SDK key into `.env`. Use `FLAGSMITH_ENV_KEY_REHEARSAL` for `rehearsal` and `FLAGSMITH_ENV_KEY_TARGET` for `demo-target`. Add `GROQ_API_KEY` to the same file.
+
 ## 1. Config fields (`rewind.config.yaml`)
 
 Never place API keys, SDK keys, or credentials inside `rewind.config.yaml`. Reference uppercase environment variable names only.

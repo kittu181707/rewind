@@ -131,7 +131,7 @@ rewind seed --case a
 rewind ui --config examples/demo-shop/rewind.config.yaml
 ```
 
-Open the local UI URL printed by the command and enter `roll back checkout_v2` (terminal alternative: `rewind do "roll back checkout_v2" --config examples/demo-shop/rewind.config.yaml`).
+Open the launcher file in your browser using the path printed by the command, then enter `roll back checkout_v2` (terminal alternative: `rewind do "roll back checkout_v2" --config examples/demo-shop/rewind.config.yaml`).
 
 ## Results
 

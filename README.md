@@ -14,11 +14,11 @@ An AI agent that helps developers roll back a feature flag without breaking thei
 
 ## The Problem
 
-When a new feature goes wrong, developers switch its feature flag off and assume the old version comes back.
+Rolling back a feature means turning its feature flag off, and that is where new problems can start. After "off", something may break, and it is hard to tell what went wrong.
 
-Often it doesn't. The new version already saved data the old one can't read. A targeting rule still serves the new version to some users. The old path needs a setting that was switched off at launch.
+The old code may not understand data the new version saved. A targeting rule may still send some users to the new version. The old path may depend on a setting that was switched off at launch. These failures show up only for certain users and saved states, often with no clear error.
 
-Nothing tells you until customers hit it, and nobody can test the rollback first because setting that up by hand is slow. Off is not undo.
+To find the cause, a developer has to recreate those users and data in a test environment, flip the flag, click through every kind of user, search through flag settings, try a fix and check everyone again. Doing that by hand takes a lot of time, so a rollback often goes untested until the day it is needed. Off is not undo.
 
 ## Rewind
 
@@ -46,41 +46,56 @@ My demo shop has an old and a new checkout behind one flag. Three runs:
 - **A targeting override that survives the rollback.** The default is off, but a VIP override keeps VIP users on the new checkout with no error. Rewind finds the override and removes it.
 - **No safe fix.** If nothing that only changes Flagsmith settings works, Rewind says so and leaves staging untouched.
 
-Approval 1 asks to rehearse in an isolated environment with these allowed changes.
-
-Approval 2 shows the problem, the diagnosis, who sees what before and after, and the exact writes to staging:
-
 <p align="center">
-  <img src="docs/screens/ui-case-a-gate2.jpg" alt="Approval 2: the staging approval card with the per-user flag table and exact writes." width="760" />
+  <img src="docs/screens/approval-2.png" alt="Approval 2 in Rewind: the problem, the diagnosis, who sees what before and after, and the exact writes to staging" width="900" />
 </p>
 
 ## Architecture
 
-```text
-Request ("roll back checkout_v2")
-  │
-  ▼
-[Gate 1: Approve Rehearsal] ──(Decline)──▶ Stop (no writes)
-  │ (Approve)
-  ▼
-Rehearsal Env ──▶ Plain Rollback Fails ──▶ AI Diagnosis (≤ 3 tries, allowlisted CLI)
-                                               │
-                                               ▼
-                                        Fixed Verifier (3x /eval + all-user checkout)
-                                               │
-                                    ┌──────────┴──────────┐
-                                (No fix)               (Verified)
-                                    │                     ▼
-                                    ▼          [Gate 2: Approve Staging + Drift Check]
-                             Refuse Cleanly               │ (Approve)
-                                                          ▼
-                                               Reproduce → Apply Fix → Re-verify
+```mermaid
+flowchart LR
+  Dev([Developer])
+
+  subgraph Rewind
+    UI[Web UI or CLI]
+    ORCH[Orchestrator]
+    AI[AI agent<br/>reads code and flag state,<br/>proposes one fix]
+    VER[Fixed verifier<br/>checks every test user]
+    OPS[Flagsmith CLI wrapper<br/>allowlisted writes, no shell]
+  end
+
+  subgraph Flagsmith
+    REH[(rehearsal<br/>environment)]
+    STG[(demo-target<br/>environment)]
+    AUD[Audit log]
+  end
+
+  subgraph Demo shop
+    SR[Rehearsal copy]
+    SS[Staging copy]
+  end
+
+  Dev -->|"1. roll back checkout_v2"| UI
+  UI --> ORCH
+  ORCH -->|"2. Approval 1: rehearse"| Dev
+  ORCH <-->|"3. evidence in, one fix out"| AI
+  ORCH --> OPS
+  OPS -->|"4. read state, set default, set or delete override"| REH
+  ORCH --> VER
+  VER -->|"5. every test user runs the journey"| SR
+  SR -->|"remote flag evaluation"| REH
+  ORCH -->|"6. Approval 2: exact writes"| Dev
+  OPS -->|"7. only after Approval 2"| STG
+  VER -->|"8. verify again"| SS
+  SS -->|"remote flag evaluation"| STG
+  REH -.-> AUD
+  STG -.-> AUD
 ```
 
 | Rewind does on its own | You decide |
 | --- | --- |
-| Reads allowlisted source, Flagsmith state, and journey results | **Gate 1:** Approve running the isolated rehearsal |
-| Rehearses the rollback and tests up to 3 Flagsmith setting fixes | **Gate 2:** Approve the exact staging writes and snapshot |
+| Reads allowlisted source, Flagsmith state, and journey results | **Approval 1:** Approve running the isolated rehearsal |
+| Rehearses the rollback and tests up to 3 Flagsmith setting fixes | **Approval 2:** Approve the exact staging writes and snapshot |
 | Runs drift checks and refuses if no configuration fix verifies | Any code or database migration outside Flagsmith |
 
 The AI can read allowlisted source files, Flagsmith settings, and test results, and propose changes from an allowlisted set of flags, scopes, and operations. It cannot edit application code, carts, user traits, or the verifier.
@@ -135,6 +150,6 @@ Offline test suite: **146 passed**. Full tables, checksums and the exact diagnos
 - [Connect your own app](docs/connect-your-app.md)
 - [How Rewind uses Flagsmith](docs/how-rewind-uses-flagsmith.md)
 - [Validation and checksums](docs/validation.md)
-- Sample reports: [Case A](docs/sample-report-case-a.html) · [Case B](docs/sample-report-case-b.html) · [No fix](docs/sample-report-refusal.html)
+- Sample reports: [Case A](https://kittu181707.github.io/rewind/report-case-a.html) · [Case B](https://kittu181707.github.io/rewind/report-case-b.html) · [No fix](https://kittu181707.github.io/rewind/report-refusal.html)
 
 Built with Python 3.12, FastAPI, the Flagsmith CLI and Python SDK, and Groq `openai/gpt-oss-120b`. [MIT License](LICENSE)

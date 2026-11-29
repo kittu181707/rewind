@@ -2,6 +2,16 @@
 
 Rewind tests a rollback against your own Flagsmith project, your own staging app instances, and a trusted journey command. Start from the [demo config](../examples/demo-shop/rewind.config.yaml) and the [working journey example](../examples/demo-shop/journey.py).
 
+## Before you start
+
+- Your app reads flags through Flagsmith with remote evaluation and exposes a `GET /health` endpoint.
+- Your app returns `executed_version` and `effective_flags` in its responses.
+- You write a journey command that prints the JSON contract below.
+- You write a reset command that restores clean test data.
+- You have two Flagsmith environments with their SDK keys.
+
+I have validated this setup on the demo shop in this repository only.
+
 ## 1. Config fields (`rewind.config.yaml`)
 
 Never place API keys, SDK keys, or credentials inside `rewind.config.yaml`. Reference uppercase environment variable names only.

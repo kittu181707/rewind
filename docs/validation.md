@@ -1,6 +1,6 @@
 # Validation and Agent Revisions
 
-I verified Rewind across three scenarios (**Case A**, **Case B**, and **Refusal**) on Flagsmith Cloud (`rehearsal` and `demo-target`) and in offline unit suites. These three runs used real model and Flagsmith calls with scripted approvals (`yes` replies or scripted browser clicks) and Groq (`openai/gpt-oss-120b`, temperature `0`); interactive human run evidence is pending.
+I verified Rewind across three scenarios (**Case A**, **Case B**, and **Refusal**) on Flagsmith Cloud (`rehearsal` and `demo-target`) and in offline unit suites. These three runs used real model and Flagsmith calls with scripted approvals (`yes` replies or scripted browser clicks) and Groq (`openai/gpt-oss-120b`, temperature `0`).
 
 ---
 
@@ -105,7 +105,7 @@ Full before/after SHA-256 on target for B1.1-B3.1: `141c5a5d62978c3215c169d1a7ad
 
 ## 4. UI, Replay, and Post-Freeze Feature Validation (`final-candidate`)
 
-Offline samples: [Case A report](sample-report-case-a.html), [Case B report](sample-report-case-b.html), [Refusal report](sample-report-refusal.html).
+Offline samples: [Case A report](https://kittu181707.github.io/rewind/report-case-a.html), [Case B report](https://kittu181707.github.io/rewind/report-case-b.html), [Refusal report](https://kittu181707.github.io/rewind/report-refusal.html).
 
 At `final-candidate` (`dd87bf8`), **143 offline tests** passed, with live **scripted** validations confirming:
 

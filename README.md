@@ -6,19 +6,11 @@ An AI agent that helps developers roll back a feature flag without breaking thei
 
 **[Try the browser replay](https://kittu181707.github.io/rewind/)** (no account or keys) · [See the Case B report](docs/sample-report-case-b.html)
 
-Demo video: [VIDEO LINK]
-
-[![Rewind’s current UI with the flag inventory, the checkout version each user got, and the targeting override that explains the failure.](docs/screens/rewind-case-b-replay.png)](https://kittu181707.github.io/rewind/)
-
-Every checkout returned HTTP 200, but Alice and Carol still got the new checkout. In this captured run, Rewind traced the difference to a VIP override that kept the flag on for them.
+**[Watch the demo video](https://youtu.be/7aUtMzTrbQQ)**
 
 ## Why I built this
 
 I reproduced two failures in a demo shop: (a) the old version cannot read data the new one saved, so VIP carts get HTTP 500 after rollback; (b) a targeting override keeps some users on the new version even though the default is OFF, with no error.
-
-![The demo shop shows HTTP 500 for Alice's saved v2 cart with both flags off.](docs/screens/shop-vip-plain-rollback.png)
-
-*After a plain rollback, Alice's saved v2 cart fails on the old checkout.*
 
 - “Rehearse the rollback in staging.” ([Flagsmith’s rollback strategy](https://www.flagsmith.com/blog/rollback-strategy))
 - “A rollback that touches a database or reopens a fixed bug needs a person…” ([Flagsmith’s automatic rollback guide](https://www.flagsmith.com/blog/automatic-rollback))
@@ -34,11 +26,11 @@ I reproduced two failures in a demo shop: (a) the old version cannot read data t
 | --- | --- |
 | Reads evidence, tests fixes in rehearsal, and reports unexpected changes or failures on staging. | Whether to approve rehearsal, the exact staging plan, or a separate recovery action. |
 
-![Live Case A rehearsal approval and the Flagsmith inventory.](docs/screens/ui-case-a-gate1.png)
+![Approval 1: the rehearsal approval card in a live Case A run.](docs/screens/ui-case-a-gate1.png)
 
 *Approval 1: rehearse in this environment, with these allowed changes*
 
-![Live Case A staging approval with the per-user flag table and exact writes.](docs/screens/ui-case-a-gate2.png)
+![Approval 2: the staging approval card with the per-user flag table and exact writes.](docs/screens/ui-case-a-gate2.png)
 
 *Approval 2: apply these exact changes to staging*
 
@@ -90,8 +82,6 @@ I used the Flagsmith CLI instead of the MCP server because every write is an all
 ## Built with
 
 I built this with Python 3.12, FastAPI, the Flagsmith CLI and Python SDK, and Groq `openai/gpt-oss-120b`.
-
-AI tools I used: TODO (the user's words)
 
 ## License
 

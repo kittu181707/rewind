@@ -1,62 +1,121 @@
+<div align="center">
+
+<img src="docs/screens/rewind-logo.svg" alt="Rewind logo" width="68" height="68" />
+
 # Rewind
 
-An AI agent that helps developers roll back a feature flag without breaking their users.
+**Off is not undo.**
 
-**Off is not undo.** Rewind rehearses a Flagsmith rollback on an isolated copy of your app and asks before applying a verified fix to staging.
+An AI agent that helps developers roll back a feature flag without breaking their users. It rehearses the rollback in an isolated environment, finds why it fails, proves a fix, and applies it only after you approve.
 
-**[Try the browser replay](https://kittu181707.github.io/rewind/)** (no account or keys) · [See the Case B report](docs/sample-report-case-b.html)
+**[Watch the Demo Video](https://youtu.be/7aUtMzTrbQQ)** · **[Try the Browser Replay](https://kittu181707.github.io/rewind/)** · [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
 
-**[Watch the demo video](https://youtu.be/7aUtMzTrbQQ)**
+</div>
 
-## Why I built this
+---
 
-I reproduced two failures in a demo shop: (a) the old version cannot read data the new one saved, so VIP carts get HTTP 500 after rollback; (b) a targeting override keeps some users on the new version even though the default is OFF, with no error.
+## The Problem
 
-- “Rehearse the rollback in staging.” ([Flagsmith’s rollback strategy](https://www.flagsmith.com/blog/rollback-strategy))
-- “A rollback that touches a database or reopens a fixed bug needs a person…” ([Flagsmith’s automatic rollback guide](https://www.flagsmith.com/blog/automatic-rollback))
+Turning a feature flag off is supposed to be the safe move, but it can still hurt customers. I reproduced two failures in a demo shop:
 
-## What it does
+1. **Saved-state crash (Case A):** The old checkout cannot read cart data saved by `checkout_v2`, so VIP customers hit **HTTP 500** right after a plain rollback.
+2. **Silent targeting leak (Case B):** A `vip_users` segment override keeps VIP users on `checkout_v2` even after the environment default is switched `OFF`, with no error logged.
 
-1. Approve a rehearsal. Rewind saves test data, then switches the flag off in isolation.
-2. See what each user got after the change. If a check fails, the agent reads the evidence and proposes a Flagsmith setting change.
-3. Rewind tests up to three fixes against the same users and data. The agent cannot edit those tests. If none passes, staging stays untouched.
-4. Approve the exact staging writes. Rewind checks that staging still matches the approved starting state, then reproduces the failure, applies the fix, and tests again.
+Flagsmith's own guides ([rollback strategy](https://www.flagsmith.com/blog/rollback-strategy) and [automatic rollback](https://www.flagsmith.com/blog/automatic-rollback)) recommend rehearsing rollbacks in staging. I built Rewind to automate that rehearsal and verification loop before staging is touched.
+
+---
+
+## How Rewind Works
+
+You enter a plain request such as `roll back checkout_v2`. Rewind never touches staging first. It runs a two-gate workflow separated by an isolated rehearsal environment and a fixed verifier the AI cannot edit:
+
+### Gate 1: Isolated Rehearsal & Diagnosis
+
+With your first approval, Rewind snapshots Flagsmith, resets a disposable test database, saves test-user carts on the new path, and switches `checkout_v2` off in `rehearsal`.
+
+<p align="center">
+  <img src="docs/screens/ui-case-a-gate1.jpg" alt="Approval 1: the rehearsal approval card in a live Case A run." width="760" />
+</p>
+
+If any user fails checkout or stays on the wrong version, the AI reads allowlisted source files and Flagsmith state, then tests up to **3 configuration-only fixes** against the fixed verifier (3 consecutive matching `/eval` reads + full checkout pass for every user).
+
+### Gate 2: Exact Staging Plan & Drift Check
+
+Once a fix passes rehearsal, Rewind shows the diagnosis, the per-user before/after flag table, the exact Flagsmith writes, and the starting snapshot hash. Before applying anything to `demo-target`, it re-snapshots staging to reject any external drift.
+
+<p align="center">
+  <img src="docs/screens/ui-case-a-gate2.jpg" alt="Approval 2: the staging approval card with the per-user flag table and exact writes." width="760" />
+</p>
+
+If none of the 3 attempts passes the verifier, Rewind refuses cleanly and leaves staging untouched.
+
+---
+
+## Architecture
+
+```text
+Request ("roll back checkout_v2")
+  │
+  ▼
+[Gate 1: Approve Rehearsal] ──(Decline)──▶ Stop (no writes)
+  │ (Approve)
+  ▼
+Rehearsal Env ──▶ Plain Rollback Fails ──▶ AI Diagnosis (≤ 3 tries, allowlisted CLI)
+                                               │
+                                               ▼
+                                        Fixed Verifier (3x /eval + all-user checkout)
+                                               │
+                                    ┌──────────┴──────────┐
+                                (No fix)               (Verified)
+                                    │                     ▼
+                                    ▼          [Gate 2: Approve Staging + Drift Check]
+                             Refuse Cleanly               │ (Approve)
+                                                          ▼
+                                               Reproduce → Apply Fix → Re-verify
+```
 
 | Rewind does on its own | You decide |
 | --- | --- |
-| Reads evidence, tests fixes in rehearsal, and reports unexpected changes or failures on staging. | Whether to approve rehearsal, the exact staging plan, or a separate recovery action. |
+| Reads allowlisted source, Flagsmith state, and journey results | **Gate 1:** Approve running the isolated rehearsal |
+| Rehearses the rollback and tests up to 3 Flagsmith setting fixes | **Gate 2:** Approve the exact staging writes and snapshot |
+| Runs drift checks and refuses if no configuration fix verifies | Any code or database migration outside Flagsmith |
 
-![Approval 1: the rehearsal approval card in a live Case A run.](docs/screens/ui-case-a-gate1.png)
+The AI can read allowlisted source files, Flagsmith settings, and test results, and propose changes from an allowlisted set of flags, scopes, and operations. It cannot edit application code, carts, user traits, or the verifier.
 
-*Approval 1: rehearse in this environment, with these allowed changes*
+---
 
-![Approval 2: the staging approval card with the per-user flag table and exact writes.](docs/screens/ui-case-a-gate2.png)
+## How Rewind Uses Flagsmith
 
-*Approval 2: apply these exact changes to staging*
+| Feature | Role in Rewind |
+| --- | --- |
+| **Environments** | Keeps `rehearsal` and `demo-target` isolated with distinct SDK keys and fixture databases. |
+| **Identities & traits** | Evaluates effective flags per test user without mutating traits to hide failures. |
+| **Defaults & segment overrides** | Tests compatibility flags (`cart_compat_reader`) and removes overrides (`vip_users`) that block rollbacks. |
+| **[CLI & audit log](docs/how-rewind-uses-flagsmith.md)** | Reads snapshots and applies approved writes with allowlisted argument lists. |
 
-## How it works
+I used the Flagsmith CLI instead of the MCP server because every write is an allowlisted argument list run without a shell.
 
-I approve the rehearsal. Rewind rehearses the rollback so I can see what breaks. The AI reads the code and flag settings and proposes a fix. The checker verifies it. I approve the exact staging changes, then Rewind reproduces the failure on staging, applies the fix, and verifies again.
+---
 
-## Try it
+## Try It (No Keys Required)
 
-Pick **Case A** for an HTTP 500 on saved carts, **Case B** for the silent VIP override, or **Refusal** to see staging stay untouched. These are captured runs with real Flagsmith and model calls and scripted approvals. Replay executes nothing.
+- **Browser:** Open the **[captured browser replay](https://kittu181707.github.io/rewind/)** to step through **Case A** (HTTP 500 on saved carts), **Case B** (silent VIP override), and **Refusal** (staging untouched).
+- **Local:** With Python 3.12, run `python -m pip install -e .` and `rewind ui --replay`.
+- **Cloud:** [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
 
-From the checkout with Python 3.12, run `python -m pip install -e .` then `rewind ui --replay`. [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kittu181707/rewind?quickstart=1)
+---
 
-I tested this on one demo shop with three users on a rehearsal and a staging environment; a pass means that journey works on staging.
+## Run It Live
 
-## Run it live
-
-Install Flagsmith CLI v2 and use two dedicated test environments with disposable data. Run `flagsmith login` or set the management key below. Use the [demo config](examples/demo-shop/rewind.config.yaml) and put credentials in your shell or an ignored `.env`.
+Install Flagsmith CLI v2, prepare two dedicated Flagsmith environments (`rehearsal` and `demo-target`) with disposable data, and set your credentials in `.env` (see [`.env.example`](.env.example)):
 
 | Variable | Purpose |
 | --- | --- |
-| `GROQ_API_KEY` | Groq key for `openai/gpt-oss-120b`. |
-| `FLAGSMITH_ENV_KEY_REHEARSAL` | SDK key for `rehearsal`. |
-| `FLAGSMITH_ENV_KEY_TARGET` | Separate SDK key for `demo-target` (staging). |
-| `FLAGSMITH_API_KEY` | Optional CLI management key, in place of `flagsmith login`. |
-| `APP_VARIANT` | Optional. Use `no_compat` for Refusal after seeding `--case refusal`. |
+| `GROQ_API_KEY` | Groq key for `openai/gpt-oss-120b` diagnosis |
+| `FLAGSMITH_ENV_KEY_REHEARSAL` | Client SDK key for `rehearsal` |
+| `FLAGSMITH_ENV_KEY_TARGET` | Client SDK key for `demo-target` (staging) |
+| `FLAGSMITH_API_KEY` | Optional CLI management key (in place of `flagsmith login`) |
+| `APP_VARIANT` | Optional (`no_compat` reproduces the Refusal case) |
 
 ```bash
 flagsmith environment list
@@ -64,25 +123,17 @@ rewind seed --case a
 rewind ui --config examples/demo-shop/rewind.config.yaml
 ```
 
-Open the launcher file and enter `roll back checkout_v2`. Seed changes rehearsal settings only.
+Open the local UI URL printed by the command and enter `roll back checkout_v2` (terminal alternative: `rewind do "roll back checkout_v2" --config examples/demo-shop/rewind.config.yaml`).
 
-The recorded runs used scripted approvals. Human-approved run: pending.
+---
 
-## How it uses Flagsmith
+## Documentation & Verification
 
-| Feature | What Rewind checks or changes |
-| --- | --- |
-| Environments | Keeps rehearsal and staging separate, with distinct SDK keys and databases. |
-| Identities and traits | Checks which flags each test user actually received. |
-| Defaults and segment overrides | Finds settings such as a VIP override that survives a rollback. |
-| [CLI and audit log](docs/how-rewind-uses-flagsmith.md) | Runs approved writes with allowlisted arguments and no shell. Check the provider audit log where available. |
+- [Connect your own app](docs/connect-your-app.md): config schema, app endpoints, and journey JSON contract
+- [How Rewind uses Flagsmith](docs/how-rewind-uses-flagsmith.md): command allowlist and remote evaluation details
+- [Validation & checksums](docs/validation.md): live Case A, Case B, and Refusal runs (`openai/gpt-oss-120b` + Flagsmith Cloud, scripted approvals; interactive human-approved run pending)
+- Sample reports: [Case A](docs/sample-report-case-a.html) · [Case B](docs/sample-report-case-b.html) · [Refusal](docs/sample-report-refusal.html)
 
-I used the Flagsmith CLI instead of the MCP server because every write is an allowlisted argument list run without a shell.
+## Built With & License
 
-## Built with
-
-I built this with Python 3.12, FastAPI, the Flagsmith CLI and Python SDK, and Groq `openai/gpt-oss-120b`.
-
-## License
-
-[MIT License](LICENSE)
+Python 3.12 · FastAPI · Flagsmith CLI & Python SDK · Groq (`openai/gpt-oss-120b`) · [MIT License](LICENSE)

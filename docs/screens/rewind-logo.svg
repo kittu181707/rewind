@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="Rewind logo">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e40af"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="64" height="64" rx="16" fill="url(#bg)"/>
+  <rect x="4.75" y="4.75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#93c5fd" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M34 23 L19 36 L34 49 Z" fill="#ffffff"/>
+  <path d="M51 23 L36 36 L51 49 Z" fill="#bfdbfe"/>
+</svg>
